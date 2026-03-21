@@ -8,9 +8,9 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyTitle("biggerprint")]
 [assembly: AssemblyDescription("https://github.com/roenyroeny/biggerprint")]
 [assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("Jeroen van Schijndel")]
+[assembly: AssemblyCompany("Jeroen van Schijndel, Niels P. Wouters")]
 [assembly: AssemblyProduct("biggerprint")]
-[assembly: AssemblyCopyright("Copyright ©  2023")]
+[assembly: AssemblyCopyright("Copyright © 2023 - 2026")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
@@ -32,5 +32,5 @@ using System.Runtime.InteropServices;
 // You can specify all the values or you can default the Build and Revision Numbers
 // by using the '*' as shown below:
 // [assembly: AssemblyVersion("1.0.*")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
