@@ -21,8 +21,9 @@ namespace SimpleDXF {
 
         public Header Header { get; set; }
         public List<Layer> Layers { get; set; }
-        public List<Line> Lines { get; set; }
-        public List<Polyline> Polylines { get; set; }
+		public List<Line> Lines { get; set; }
+        public List<Spline> Splines { get; set; }
+		public List<Polyline> Polylines { get; set; }
         public List<Circle> Circles { get; set; }
         public List<Arc> Arcs { get; set; }
         public List<Text> Texts { get; set; }
@@ -36,6 +37,7 @@ namespace SimpleDXF {
             Header = new Header();
             Layers = new List<Layer>();
             Lines = new List<Line>();
+            Splines = new List<Spline>();
             Polylines = new List<Polyline>();
             Circles = new List<Circle>();
             Arcs = new List<Arc>();
@@ -83,6 +85,10 @@ namespace SimpleDXF {
                             case "LINE":
                                 Line line = ReadLine(ref code);
                                 Lines.Add(line);
+                                break;
+                            case "SPLINE":
+                                Spline spline = ReadSpline(ref code);
+                                Splines.Add(spline);
                                 break;
                             case "CIRCLE":
                                 Circle circle = ReadCircle(ref code);
@@ -210,12 +216,103 @@ namespace SimpleDXF {
             return returnval;
         }
 
-        /// <summary>
-        /// Reads the ARC data from the DXF file
-        /// </summary>
-        /// <param name="code">A reference to the current CodePair read</param>
-        /// <returns>An Arc object with layer, center point, radius, start angle and end angle data</returns>
-        private Arc ReadArc(ref CodePair code) {
+        private Spline ReadSpline(ref CodePair code)
+        {
+            Spline returnval = new Spline();
+
+            Vector2d controlPoint = null;
+            Vector2d fitPoint = null;
+
+            code = this.ReadPair();
+            while (code.Code != 0)
+            {
+                switch (code.Code)
+                {
+                    case 8:
+                        returnval.Layer = code.Value;
+                        break;
+
+                    case 70:
+                        returnval.Flags = int.Parse(code.Value);
+                        break;
+
+                    case 71:
+                        returnval.Degree = int.Parse(code.Value);
+                        break;
+
+                    // 72, 73, 74 are counts in DXF:
+                    // 72 = number of knots
+                    // 73 = number of control points
+                    // 74 = number of fit points
+                    // You do not need to store them if you are reading until the next entity.
+
+                    case 40:
+                        returnval.Knots.Add(double.Parse(code.Value));
+                        break;
+
+                    case 41:
+                        returnval.Weights.Add(double.Parse(code.Value));
+                        break;
+
+                    // Control points
+                    case 10:
+                        controlPoint = new Vector2d(double.Parse(code.Value), 0);
+                        break;
+
+                    case 20:
+                        if (controlPoint != null)
+                        {
+                            controlPoint.Y = double.Parse(code.Value);
+                            returnval.ControlPoints.Add(controlPoint);
+                            controlPoint = null;
+                        }
+                        break;
+
+                    // Fit points
+                    case 11:
+                        fitPoint = new Vector2d(double.Parse(code.Value), 0);
+                        break;
+
+                    case 21:
+                        if (fitPoint != null)
+                        {
+                            fitPoint.Y = double.Parse(code.Value);
+                            returnval.FitPoints.Add(fitPoint);
+                            fitPoint = null;
+                        }
+                        break;
+
+                    // Start tangent
+                    case 12:
+                        returnval.StartTangent.X = double.Parse(code.Value);
+                        break;
+
+                    case 22:
+                        returnval.StartTangent.Y = double.Parse(code.Value);
+                        break;
+
+                    // End tangent
+                    case 13:
+                        returnval.EndTangent.X = double.Parse(code.Value);
+                        break;
+
+                    case 23:
+                        returnval.EndTangent.Y = double.Parse(code.Value);
+                        break;
+                }
+
+                code = this.ReadPair();
+            }
+
+            return returnval;
+        }
+
+		/// <summary>
+		/// Reads the ARC data from the DXF file
+		/// </summary>
+		/// <param name="code">A reference to the current CodePair read</param>
+		/// <returns>An Arc object with layer, center point, radius, start angle and end angle data</returns>
+		private Arc ReadArc(ref CodePair code) {
             Arc returnval = new Arc(Vector2d.Zero, 0, 0, 0, "0");
 
             code = this.ReadPair();
@@ -609,6 +706,39 @@ namespace SimpleDXF {
 
     }
 
+    public class Spline
+    {
+        public string Layer { get; set; }
+        public int Flags { get; set; }
+        public int Degree { get; set; }
+        public bool Closed { get { return (Flags & 1) == 1; } }
+        public bool Periodic { get { return (Flags & 2) == 2; } }
+        public bool Rational { get { return (Flags & 4) == 4; } }
+        public bool Planar { get { return (Flags & 8) == 8; } }
+        public bool Linear { get { return (Flags & 16) == 16; } }
+
+        public List<double> Knots { get; set; }
+        public List<double> Weights { get; set; }
+        public List<Vector2d> ControlPoints { get; set; }
+        public List<Vector2d> FitPoints { get; set; }
+
+        public Vector2d StartTangent { get; set; }
+        public Vector2d EndTangent { get; set; }
+
+        public Spline()
+        {
+            Layer = "0";
+            Flags = 0;
+            Degree = 0;
+            Knots = new List<double>();
+            Weights = new List<double>();
+            ControlPoints = new List<Vector2d>();
+            FitPoints = new List<Vector2d>();
+            StartTangent = Vector2d.Zero;
+            EndTangent = Vector2d.Zero;
+        }
+    }
+
     /// <summary>
     /// Defines a DXF polyline, with it's layer, vertex list and closed flag
     /// </summary>
@@ -779,6 +909,123 @@ namespace SimpleDXF {
         /// Multiply this by an angle in radians to get the result in degrees
         /// </summary>
         public const double RadToDeg = 180.0 / Math.PI;
+        public static List<Vector2d> GetSplineVertexes(Spline spline, int precision = 64)
+        {
+            List<Vector2d> result = new List<Vector2d>();
+
+            if (spline == null)
+                return result;
+
+            if (precision < 2)
+                precision = 2;
+
+            int degree = spline.Degree;
+            var controlPoints = spline.ControlPoints;
+            var knots = spline.Knots;
+            var weights = spline.Weights;
+
+            if (controlPoints == null || controlPoints.Count == 0)
+                return result;
+
+            if (degree < 1)
+                degree = 1;
+
+            if (controlPoints.Count < degree + 1)
+                return result;
+
+            if (knots == null || knots.Count == 0)
+                knots = CreateUniformClampedKnotVector(controlPoints.Count, degree);
+
+            bool rational = weights != null && weights.Count == controlPoints.Count;
+
+            double t0 = knots[degree];
+            double t1 = knots[knots.Count - degree - 1];
+
+            for (int i = 0; i <= precision; i++)
+            {
+                double u = t0 + (t1 - t0) * ((double)i / precision);
+                Vector2d p = EvaluateSpline(controlPoints, knots, weights, degree, u, rational);
+                result.Add(p);
+            }
+
+            return result;
+        }
+
+        private static Vector2d EvaluateSpline(List<Vector2d> controlPoints, List<double> knots, List<double> weights, int degree, double u, bool rational)
+        {
+            int n = controlPoints.Count - 1;
+
+            if (u >= knots[knots.Count - degree - 1])
+                u = knots[knots.Count - degree - 1] - 1e-10;
+
+            double x = 0.0;
+            double y = 0.0;
+            double wsum = 0.0;
+
+            for (int i = 0; i <= n; i++)
+            {
+                double basis = Basis(i, degree, u, knots);
+                if (basis == 0.0)
+                    continue;
+
+                double w = rational ? weights[i] : 1.0;
+                double bw = basis * w;
+
+                x += controlPoints[i].X * bw;
+                y += controlPoints[i].Y * bw;
+                wsum += bw;
+            }
+
+            if (rational && Math.Abs(wsum) > 1e-12)
+            {
+                x /= wsum;
+                y /= wsum;
+            }
+
+            return new Vector2d(x, y);
+        }
+
+        private static double Basis(int i, int p, double u, List<double> knots)
+        {
+            if (p == 0)
+            {
+                if (knots[i] <= u && u < knots[i + 1])
+                    return 1.0;
+                return 0.0;
+            }
+
+            double left = 0.0;
+            double leftDen = knots[i + p] - knots[i];
+            if (leftDen != 0.0)
+                left = ((u - knots[i]) / leftDen) * Basis(i, p - 1, u, knots);
+
+            double right = 0.0;
+            double rightDen = knots[i + p + 1] - knots[i + 1];
+            if (rightDen != 0.0)
+                right = ((knots[i + p + 1] - u) / rightDen) * Basis(i + 1, p - 1, u, knots);
+
+            return left + right;
+        }
+
+        private static List<double> CreateUniformClampedKnotVector(int controlPointCount, int degree)
+        {
+            List<double> knots = new List<double>();
+
+            int n = controlPointCount - 1;
+            int m = n + degree + 1;
+
+            for (int i = 0; i <= m; i++)
+            {
+                if (i <= degree)
+                    knots.Add(0.0);
+                else if (i >= m - degree)
+                    knots.Add(1.0);
+                else
+                    knots.Add((double)(i - degree) / (m - 2 * degree));
+            }
+
+            return knots;
+        }
 
         /// <summary>
         /// Get circle vertexes using a given precision. Higher the precision, smoother the circle shape, with an increase in vertex count.

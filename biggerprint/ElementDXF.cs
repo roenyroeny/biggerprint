@@ -70,6 +70,16 @@ namespace biggerprint
                 g.DrawLine(pen, (float)a.P1.X, -(float)a.P1.Y, (float)a.P2.X, -(float)a.P2.Y);
             }
 
+            foreach (var s in dxfdoc.Splines)
+            {
+                var pts = SimpleDXF.VertexConverter.GetSplineVertexes(s, 64);
+
+                for (int i = 0; i < pts.Count - 1; i++)
+                {
+                    g.DrawLine(pen, (float)pts[i].X, -(float)pts[i].Y, (float)pts[i + 1].X, -(float)pts[i + 1].Y);
+                }
+            }
+
             foreach (var p in dxfdoc.Polylines)
             {
                 GraphicsPath path = new GraphicsPath();
