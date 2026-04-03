@@ -4,3 +4,5 @@ biggerprint/obj
 .vs
 *.args.json
 *.user
+build/
+bin/

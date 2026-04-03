@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 namespace biggerprint
 {
-    public class ElementBitmap: Element
+    public class ElementBitmap : Element
     {
         public Bitmap bitmap;
         public float width, height;
